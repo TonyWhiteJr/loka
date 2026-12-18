@@ -1,0 +1,135 @@
+import Foundation
+import CoreLocation
+import UserNotifications
+
+/// Gère la localisation, le géorepérage (50 m) et les notifications locales.
+final class LocationManager: NSObject, ObservableObject, CLLocationManagerDelegate, UNUserNotificationCenterDelegate {
+    static let shared = LocationManager()
+    static let radius: CLLocationDistance = 50
+    static let maxRegions = 20          // limite imposée par iOS
+
+    @Published private(set) var authorization: CLAuthorizationStatus
+    @Published private(set) var lastLocation: CLLocation?
+
+    private let manager: CLLocationManager
+    private var knownPlaces: [Place] = []
+
+    override init() {
+        let m = CLLocationManager()
+        manager = m
+        authorization = m.authorizationStatus
+        super.init()
+        m.delegate = self
+        m.desiredAccuracy = kCLLocationAccuracyBest
+        UNUserNotificationCenter.current().delegate = self
+        if authorization == .authorizedAlways {
+            m.startMonitoringSignificantLocationChanges()
+        }
+    }
+
+    // MARK: Permissions
+
+    func requestWhenInUse() {
+        if manager.authorizationStatus == .notDetermined {
+            manager.requestWhenInUseAuthorization()
+        }
+    }
+
+    func requestNotificationPermission() {
+        UNUserNotificationCenter.current()
+            .requestAuthorization(options: [.alert, .sound]) { _, _ in }
+    }
+
+    // MARK: Position actuelle (écrans d'ajout / modification)
+
+    func startUpdating() { manager.startUpdatingLocation() }
+    func stopUpdating()  { manager.stopUpdatingLocation() }
+
+    // MARK: Géorepérage
+
+    /// Synchronise les zones surveillées avec les lieux enregistrés.
+    /// Si plus de 20 lieux, on surveille les 20 plus proches de la dernière position connue.
+    func sync(with places: [Place]) {
+        knownPlaces = places
+        guard CLLocationManager.isMonitoringAvailable(for: CLCircularRegion.self) else { return }
+
+        let ref = lastLocation ?? manager.location
+        let candidates: [Place]
+        if let ref {
+            candidates = places.sorted { ref.distance(from: $0.location) < ref.distance(from: $1.location) }
+        } else {
+            candidates = places
+        }
+        let selected = Array(candidates.prefix(Self.maxRegions))
+
+        var kept = Set<String>()
+        for region in manager.monitoredRegions {
+            guard let circle = region as? CLCircularRegion,
+                  let place = selected.first(where: { $0.id.uuidString == circle.identifier }),
+                  abs(circle.center.latitude - place.latitude) < 1e-7,
+                  abs(circle.center.longitude - place.longitude) < 1e-7
+            else {
+                manager.stopMonitoring(for: region)
+                continue
+            }
+            kept.insert(circle.identifier)
+        }
+
+        for place in selected where !kept.contains(place.id.uuidString) {
+            let region = CLCircularRegion(center: place.coordinate,
+                                          radius: Self.radius,
+                                          identifier: place.id.uuidString)
+            region.notifyOnEntry = true
+            region.notifyOnExit = false
+            manager.startMonitoring(for: region)
+        }
+    }
+
+    // MARK: CLLocationManagerDelegate
+
+    func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+        authorization = manager.authorizationStatus
+        if authorization == .authorizedWhenInUse {
+            manager.requestAlwaysAuthorization()
+        }
+        if authorization == .authorizedAlways {
+            manager.startMonitoringSignificantLocationChanges()
+            sync(with: knownPlaces.isEmpty ? PlaceStore.loadFromDisk() : knownPlaces)
+        }
+    }
+
+    func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+        lastLocation = locations.last
+        // Au-delà de 20 lieux, on réactualise les zones surveillées quand on se déplace.
+        if knownPlaces.count > Self.maxRegions { sync(with: knownPlaces) }
+    }
+
+    func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) { }
+
+    /// Appelé par iOS à l'entrée dans une zone, même si l'app est fermée.
+    func locationManager(_ manager: CLLocationManager, didEnterRegion region: CLRegion) {
+        guard let place = PlaceStore.loadFromDisk().first(where: { $0.id.uuidString == region.identifier })
+        else { return }
+        notify(place)
+    }
+
+    // MARK: Notifications
+
+    private func notify(_ place: Place) {
+        let content = UNMutableNotificationContent()
+        content.title = place.name
+        content.body = place.instructions       // texte complet
+        content.sound = .default
+        let request = UNNotificationRequest(
+            identifier: "loka-\(place.id.uuidString)-\(Date().timeIntervalSince1970)",
+            content: content,
+            trigger: nil)                       // immédiate
+        UNUserNotificationCenter.current().add(request)
+    }
+
+    // Affiche aussi la notification quand l'app est ouverte.
+    func userNotificationCenter(_ center: UNUserNotificationCenter,
+                                willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
+        [.banner, .list, .sound]
+    }
+}
