@@ -4,6 +4,7 @@ struct PlacesListView: View {
     @EnvironmentObject var store: PlaceStore
     @EnvironmentObject var location: LocationManager
     @State private var showingAdd = false
+    @State private var showingSettings = false
 
     var body: some View {
         NavigationStack {
@@ -42,11 +43,15 @@ struct PlacesListView: View {
                 PlaceDetailView(placeID: id)
             }
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button { showingSettings = true } label: { Image(systemName: "gearshape") }
+                }
                 ToolbarItem(placement: .primaryAction) {
                     Button { showingAdd = true } label: { Image(systemName: "plus") }
                 }
             }
             .sheet(isPresented: $showingAdd) { AddPlaceView() }
+            .sheet(isPresented: $showingSettings) { SettingsView() }
         }
     }
 

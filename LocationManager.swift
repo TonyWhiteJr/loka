@@ -5,7 +5,13 @@ import UserNotifications
 /// Gère la localisation, le géorepérage (50 m) et les notifications locales.
 final class LocationManager: NSObject, ObservableObject, CLLocationManagerDelegate, UNUserNotificationCenterDelegate {
     static let shared = LocationManager()
-    static let radius: CLLocationDistance = 50
+    static let radiusOptions: [Double] = [30, 50, 100, 150, 200]
+    static let defaultRadius: Double = 50
+    /// Rayon choisi dans les Réglages (50 m par défaut).
+    static var radius: CLLocationDistance {
+        let value = UserDefaults.standard.double(forKey: "radius")
+        return value > 0 ? value : defaultRadius
+    }
     static let maxRegions = 20          // limite imposée par iOS
 
     @Published private(set) var authorization: CLAuthorizationStatus
@@ -66,6 +72,7 @@ final class LocationManager: NSObject, ObservableObject, CLLocationManagerDelega
         for region in manager.monitoredRegions {
             guard let circle = region as? CLCircularRegion,
                   let place = selected.first(where: { $0.id.uuidString == circle.identifier }),
+                  abs(circle.radius - Self.radius) < 0.5,
                   abs(circle.center.latitude - place.latitude) < 1e-7,
                   abs(circle.center.longitude - place.longitude) < 1e-7
             else {

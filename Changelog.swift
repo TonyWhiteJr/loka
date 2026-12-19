@@ -13,6 +13,14 @@ enum Changelog {
     /// À chaque nouvelle version : ajouter une entrée EN HAUT de cette liste.
     static let entries: [ChangelogEntry] = [
         ChangelogEntry(
+            version: "1.4",
+            date: "19/12/2026",
+            improvements: [
+                "Version complète regroupant toutes les fonctions précédentes : choix de la position sur une carte, menu Réglages avec numéro de version et historique, rayon de détection réglable."
+            ],
+            fixes: []
+        ),
+        ChangelogEntry(
             version: "1.3",
             date: "19/12/2026",
             improvements: [
