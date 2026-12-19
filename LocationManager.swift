@@ -122,9 +122,25 @@ final class LocationManager: NSObject, ObservableObject, CLLocationManagerDelega
 
     // MARK: Notifications
 
+    /// Délai minimal entre deux notifications d'un même lieu (5 minutes).
+    static let minDelay: TimeInterval = 5 * 60
+    private static let lastNotifiedKey = "lastNotified"
+
     private func notify(_ place: Place) {
+        // Anti-doublon : pas deux fois la même notification en moins de 5 minutes.
+        // Mémorisé sur disque, car iOS peut relancer l'app en arrière-plan à chaque entrée.
+        var last = UserDefaults.standard.dictionary(forKey: Self.lastNotifiedKey) as? [String: Double] ?? [:]
+        let now = Date().timeIntervalSince1970
+        if let previous = last[place.id.uuidString] {
+            let elapsed = now - previous
+            if elapsed >= 0 && elapsed < Self.minDelay { return }
+        }
+        last[place.id.uuidString] = now
+        UserDefaults.standard.set(last, forKey: Self.lastNotifiedKey)
+
         let content = UNMutableNotificationContent()
-        content.title = place.name
+        content.title = "LOKA"
+        content.subtitle = place.name
         content.body = place.instructions       // texte complet
         content.sound = .default
         let request = UNNotificationRequest(
