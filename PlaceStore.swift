@@ -22,11 +22,11 @@ final class PlaceStore: ObservableObject {
         return (try? JSONDecoder().decode([Place].self, from: data)) ?? []
     }
 
-    func add(name: String, instructions: String, location: CLLocation) {
+    func add(name: String, instructions: String, coordinate: CLLocationCoordinate2D) {
         places.append(Place(name: name,
                             instructions: instructions,
-                            latitude: location.coordinate.latitude,
-                            longitude: location.coordinate.longitude))
+                            latitude: coordinate.latitude,
+                            longitude: coordinate.longitude))
         save()
     }
 

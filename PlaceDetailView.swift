@@ -1,4 +1,5 @@
 import SwiftUI
+import MapKit
 
 struct PlaceDetailView: View {
     let placeID: UUID
@@ -11,6 +12,7 @@ struct PlaceDetailView: View {
     @State private var instructions = ""
     @State private var confirmDelete = false
     @State private var confirmMove = false
+    @State private var showingPicker = false
 
     private var place: Place? { store.places.first { $0.id == placeID } }
 
@@ -24,6 +26,17 @@ struct PlaceDetailView: View {
                     .frame(minHeight: 200)
             }
             Section("Position GPS") {
+                Button { showingPicker = true } label: {
+                    HStack {
+                        Label("Voir ou modifier sur la carte", systemImage: "map")
+                        Spacer()
+                        Image(systemName: "chevron.right")
+                            .font(.footnote)
+                            .foregroundStyle(.tertiary)
+                    }
+                }
+                .foregroundStyle(.primary)
+
                 Button("Remplacer par ma position actuelle") { confirmMove = true }
                     .disabled(location.lastLocation == nil)
             }
@@ -47,6 +60,15 @@ struct PlaceDetailView: View {
             location.startUpdating()
         }
         .onDisappear { location.stopUpdating() }
+        .sheet(isPresented: $showingPicker) {
+            LocationPickerView(initial: place?.coordinate) { picked in
+                if var p = place {
+                    p.latitude = picked.latitude
+                    p.longitude = picked.longitude
+                    store.update(p)
+                }
+            }
+        }
         .confirmationDialog("Supprimer définitivement ce lieu ?",
                             isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Supprimer", role: .destructive) {
