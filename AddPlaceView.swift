@@ -6,10 +6,15 @@ struct AddPlaceView: View {
     @EnvironmentObject var location: LocationManager
     @Environment(\.dismiss) private var dismiss
 
+    @State private var category: PlaceCategory
     @State private var name = ""
     @State private var instructions = ""
     @State private var chosenCoordinate: CLLocationCoordinate2D?
     @State private var showingPicker = false
+
+    init(initialCategory: PlaceCategory = .mine) {
+        _category = State(initialValue: initialCategory)
+    }
 
     /// Position choisie sur la carte, sinon position GPS actuelle.
     private var coordinate: CLLocationCoordinate2D? {
@@ -23,6 +28,21 @@ struct AddPlaceView: View {
     var body: some View {
         NavigationStack {
             Form {
+                Section {
+                    Picker("Type de fiche", selection: $category) {
+                        Text("Chez moi").tag(PlaceCategory.home)
+                        Text("Mes lieux").tag(PlaceCategory.mine)
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                } header: {
+                    Text("Type de fiche").textCase(nil)
+                } footer: {
+                    Text(category == .home
+                         ? "Cette fiche ne vous prévient pas : elle sert à être partagée."
+                         : "LOKA vous prévient quand vous arrivez près de ce lieu.")
+                }
+
                 Section {
                     Button { showingPicker = true } label: {
                         HStack {
@@ -39,20 +59,25 @@ struct AddPlaceView: View {
                         Button("Utiliser ma position GPS à la place") { chosenCoordinate = nil }
                     }
                 } header: {
-                    Text("Position")
+                    Text("Position").textCase(nil)
                 } footer: {
                     Text("Touchez la ligne ci-dessus pour choisir un autre endroit sur la carte.")
                 }
 
-                Section("Nom du lieu") {
-                    TextField("Ex. : Chez moi, Bureau, Parking", text: $name)
+                Section {
+                    TextField("Ex. : chez moi, bureau, parking", text: $name)
+                } header: {
+                    Text("Nom du lieu").textCase(nil)
                 }
-                Section("Instructions") {
+
+                Section {
                     TextEditor(text: $instructions)
                         .frame(minHeight: 200)
+                } header: {
+                    Text("Instructions").textCase(nil)
                 }
             }
-            .navigationTitle("Nouveau lieu")
+            .navigationTitle("Nouvelle fiche")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -63,7 +88,8 @@ struct AddPlaceView: View {
                         if let coordinate {
                             store.add(name: name.trimmingCharacters(in: .whitespaces),
                                       instructions: instructions,
-                                      coordinate: coordinate)
+                                      coordinate: coordinate,
+                                      category: category)
                             dismiss()
                         }
                     }

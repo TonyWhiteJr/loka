@@ -10,6 +10,7 @@ struct PlaceDetailView: View {
 
     @State private var name = ""
     @State private var instructions = ""
+    @State private var category: PlaceCategory = .mine
     @State private var confirmDelete = false
     @State private var confirmMove = false
     @State private var showingPicker = false
@@ -18,14 +19,35 @@ struct PlaceDetailView: View {
 
     var body: some View {
         Form {
-            Section("Nom du lieu") {
-                TextField("Nom", text: $name)
+            Section {
+                Picker("Type de fiche", selection: $category) {
+                    Text("Chez moi").tag(PlaceCategory.home)
+                    Text("Mes lieux").tag(PlaceCategory.mine)
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+            } header: {
+                Text("Type de fiche").textCase(nil)
+            } footer: {
+                Text(category == .home
+                     ? "Cette fiche ne vous prévient pas : elle sert à être partagée."
+                     : "LOKA vous prévient quand vous arrivez près de ce lieu.")
             }
-            Section("Instructions") {
+
+            Section {
+                TextField("Nom", text: $name)
+            } header: {
+                Text("Nom du lieu").textCase(nil)
+            }
+
+            Section {
                 TextEditor(text: $instructions)
                     .frame(minHeight: 200)
+            } header: {
+                Text("Instructions").textCase(nil)
             }
-            Section("Position GPS") {
+
+            Section {
                 Button { showingPicker = true } label: {
                     HStack {
                         Label("Voir ou modifier sur la carte", systemImage: "map")
@@ -39,7 +61,10 @@ struct PlaceDetailView: View {
 
                 Button("Remplacer par ma position actuelle") { confirmMove = true }
                     .disabled(location.lastLocation == nil)
+            } header: {
+                Text("Position GPS").textCase(nil)
             }
+
             Section {
                 Button("Supprimer ce lieu", role: .destructive) { confirmDelete = true }
             }
@@ -56,6 +81,7 @@ struct PlaceDetailView: View {
             if let place, name.isEmpty {
                 name = place.name
                 instructions = place.instructions
+                category = place.category
             }
             location.startUpdating()
         }
@@ -92,6 +118,7 @@ struct PlaceDetailView: View {
         guard var p = place else { return }
         p.name = name.trimmingCharacters(in: .whitespaces)
         p.instructions = instructions
+        p.category = category
         store.update(p)
         dismiss()
     }

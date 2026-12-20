@@ -22,11 +22,17 @@ final class PlaceStore: ObservableObject {
         return (try? JSONDecoder().decode([Place].self, from: data)) ?? []
     }
 
-    func add(name: String, instructions: String, coordinate: CLLocationCoordinate2D) {
+    func places(in category: PlaceCategory) -> [Place] {
+        places.filter { $0.category == category }
+    }
+
+    func add(name: String, instructions: String, coordinate: CLLocationCoordinate2D,
+             category: PlaceCategory) {
         places.append(Place(name: name,
                             instructions: instructions,
                             latitude: coordinate.latitude,
-                            longitude: coordinate.longitude))
+                            longitude: coordinate.longitude,
+                            category: category))
         save()
     }
 
@@ -41,8 +47,10 @@ final class PlaceStore: ObservableObject {
         save()
     }
 
-    func delete(at offsets: IndexSet) {
-        places.remove(atOffsets: offsets)
+    func delete(at offsets: IndexSet, in category: PlaceCategory) {
+        let shown = places(in: category)
+        let ids = offsets.map { shown[$0].id }
+        places.removeAll { ids.contains($0.id) }
         save()
     }
 

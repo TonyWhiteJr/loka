@@ -13,6 +13,18 @@ enum Changelog {
     /// À chaque nouvelle version : ajouter une entrée EN HAUT de cette liste.
     static let entries: [ChangelogEntry] = [
         ChangelogEntry(
+            version: "1.7",
+            date: "20/12/2026",
+            improvements: [
+                "L'écran d'accueil a deux sections : « Chez moi » en haut (fiches à partager, sans alerte) et « Mes lieux » en dessous (lieux qui vous préviennent).",
+                "Chaque fiche a un type, choisi à la création et modifiable dans la fiche.",
+                "Vos lieux déjà enregistrés sont rangés dans « Mes lieux » et continuent de vous prévenir.",
+                "Seuls les lieux de « Mes lieux » comptent dans la limite de 20 zones surveillées par iOS.",
+                "Les titres de section ne sont plus forcés en majuscules."
+            ],
+            fixes: []
+        ),
+        ChangelogEntry(
             version: "1.6",
             date: "20/12/2026",
             improvements: [],

@@ -56,6 +56,7 @@ final class LocationManager: NSObject, ObservableObject, CLLocationManagerDelega
     /// Synchronise les zones surveillées avec les lieux enregistrés.
     /// Si plus de 20 lieux, on surveille les 20 plus proches de la dernière position connue.
     func sync(with places: [Place]) {
+        let places = places.filter { $0.category == .mine }   // « chez moi » : aucune alerte
         knownPlaces = places
         guard CLLocationManager.isMonitoringAvailable(for: CLCircularRegion.self) else { return }
 
@@ -115,7 +116,7 @@ final class LocationManager: NSObject, ObservableObject, CLLocationManagerDelega
 
     /// Appelé par iOS à l'entrée dans une zone, même si l'app est fermée.
     func locationManager(_ manager: CLLocationManager, didEnterRegion region: CLRegion) {
-        guard let place = PlaceStore.loadFromDisk().first(where: { $0.id.uuidString == region.identifier })
+        guard let place = PlaceStore.loadFromDisk().first(where: { $0.id.uuidString == region.identifier && $0.category == .mine })
         else { return }
         notify(place)
     }

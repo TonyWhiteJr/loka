@@ -4,6 +4,7 @@ struct PlacesListView: View {
     @EnvironmentObject var store: PlaceStore
     @EnvironmentObject var location: LocationManager
     @State private var showingAdd = false
+    @State private var addCategory: PlaceCategory = .mine
     @State private var showingSettings = false
 
     var body: some View {
@@ -11,34 +12,19 @@ struct PlacesListView: View {
             List {
                 permissionBanner
 
-                if store.places.count > LocationManager.maxRegions {
-                    Label("iOS limite la surveillance à \(LocationManager.maxRegions) lieux à la fois. LOKA surveille les plus proches de vous.",
-                          systemImage: "info.circle")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                }
+                placesSection(.home,
+                              title: "Chez moi",
+                              footer: "Fiches à préparer et à partager avec vos proches. Elles ne vous préviennent pas.",
+                              empty: "Aucune fiche pour l'instant.")
 
-                ForEach(store.places) { place in
-                    NavigationLink(value: place.id) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(place.name).font(.headline)
-                            Text(place.instructions)
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                                .lineLimit(1)
-                        }
-                    }
-                }
-                .onDelete(perform: store.delete(at:))
+                placesSection(.mine,
+                              title: "Mes lieux",
+                              footer: store.places(in: .mine).count > LocationManager.maxRegions
+                                  ? "iOS limite la surveillance à \(LocationManager.maxRegions) lieux à la fois. LOKA surveille les plus proches de vous."
+                                  : "LOKA vous prévient quand vous arrivez près de ces lieux.",
+                              empty: "Aucun lieu pour l'instant.")
             }
-            .overlay {
-                if store.places.isEmpty {
-                    ContentUnavailableView("Aucun lieu",
-                                           systemImage: "mappin.and.ellipse",
-                                           description: Text("Rendez-vous à l'endroit à mémoriser, puis touchez +."))
-                }
-            }
-            .navigationTitle("Mes lieux")
+            .navigationTitle("LOKA")
             .navigationDestination(for: UUID.self) { id in
                 PlaceDetailView(placeID: id)
             }
@@ -47,11 +33,53 @@ struct PlacesListView: View {
                     Button { showingSettings = true } label: { Image(systemName: "gearshape") }
                 }
                 ToolbarItem(placement: .primaryAction) {
-                    Button { showingAdd = true } label: { Image(systemName: "plus") }
+                    Button {
+                        addCategory = .mine
+                        showingAdd = true
+                    } label: { Image(systemName: "plus") }
                 }
             }
-            .sheet(isPresented: $showingAdd) { AddPlaceView() }
+            .sheet(isPresented: $showingAdd) { AddPlaceView(initialCategory: addCategory) }
             .sheet(isPresented: $showingSettings) { SettingsView() }
+        }
+    }
+
+    @ViewBuilder
+    private func placesSection(_ category: PlaceCategory,
+                               title: String,
+                               footer: String,
+                               empty: String) -> some View {
+        let items = store.places(in: category)
+        Section {
+            if items.isEmpty {
+                Text(empty)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+            ForEach(items) { place in
+                NavigationLink(value: place.id) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(place.name).font(.headline)
+                        Text(place.instructions)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+                }
+            }
+            .onDelete { offsets in store.delete(at: offsets, in: category) }
+
+            Button {
+                addCategory = category
+                showingAdd = true
+            } label: {
+                Label(category == .home ? "Ajouter une fiche" : "Ajouter un lieu",
+                      systemImage: "plus.circle")
+            }
+        } header: {
+            Text(title).textCase(nil)
+        } footer: {
+            Text(footer)
         }
     }
 
@@ -64,11 +92,11 @@ struct PlacesListView: View {
             banner("Autorisez la localisation pour que LOKA fonctionne.",
                    button: "Autoriser") { location.requestWhenInUse() }
         case .authorizedWhenInUse:
-            banner("Pour être notifié en arrière-plan, choisissez « Toujours » dans les Réglages > LOKA > Localisation.",
-                   button: "Ouvrir les Réglages", action: openSettings)
+            banner("Pour être notifié en arrière-plan, choisissez « Toujours » dans les réglages > LOKA > Localisation.",
+                   button: "Ouvrir les réglages", action: openSettings)
         default:
             banner("La localisation est désactivée : LOKA ne pourra pas vous prévenir.",
-                   button: "Ouvrir les Réglages", action: openSettings)
+                   button: "Ouvrir les réglages", action: openSettings)
         }
     }
 

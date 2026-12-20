@@ -43,7 +43,7 @@ struct SettingsView: View {
                             }
                         }
                     } header: {
-                        Text("Version \(entry.version) — \(entry.date)")
+                        Text("Version \(entry.version) — \(entry.date)").textCase(nil)
                     }
                 }
             }
