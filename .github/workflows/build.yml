@@ -10,6 +10,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Préparer l'icône de l'app
+        run: |
+          test -f AppIcon.png || { echo "ERREUR : AppIcon.png est absent à la racine du dépôt"; exit 1; }
+          mkdir -p Assets.xcassets/AppIcon.appiconset
+          cp AppIcon.png Assets.xcassets/AppIcon.appiconset/AppIcon.png
+          printf '%s' '{"info":{"author":"xcode","version":1}}' > Assets.xcassets/Contents.json
+          printf '%s' '{"images":[{"filename":"AppIcon.png","idiom":"universal","platform":"ios","size":"1024x1024"}],"info":{"author":"xcode","version":1}}' > Assets.xcassets/AppIcon.appiconset/Contents.json
+
       - name: Installer XcodeGen
         run: brew install xcodegen
 
