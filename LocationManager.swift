@@ -142,7 +142,9 @@ final class LocationManager: NSObject, ObservableObject, CLLocationManagerDelega
         let content = UNMutableNotificationContent()
         content.title = "LOKA"
         content.subtitle = place.name
-        content.body = place.instructions       // texte complet
+        // Le code d'accès (ou, s'il est vide, les instructions) ; touché, ouvre la fiche.
+        content.body = place.accessCode.isEmpty ? place.instructions : place.accessCode
+        content.userInfo = ["placeID": place.id.uuidString]
         content.sound = .default
         let request = UNNotificationRequest(
             identifier: "loka-\(place.id.uuidString)-\(Date().timeIntervalSince1970)",
@@ -155,5 +157,16 @@ final class LocationManager: NSObject, ObservableObject, CLLocationManagerDelega
     func userNotificationCenter(_ center: UNUserNotificationCenter,
                                 willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
         [.banner, .list, .sound]
+    }
+
+    // Toucher une notification ouvre directement la fiche du lieu.
+    func userNotificationCenter(_ center: UNUserNotificationCenter,
+                                didReceive response: UNNotificationResponse,
+                                withCompletionHandler completionHandler: @escaping () -> Void) {
+        let info = response.notification.request.content.userInfo
+        if let text = info["placeID"] as? String, let id = UUID(uuidString: text) {
+            DispatchQueue.main.async { Router.shared.pendingPlaceID = id }
+        }
+        completionHandler()
     }
 }

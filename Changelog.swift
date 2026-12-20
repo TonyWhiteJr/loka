@@ -13,6 +13,17 @@ enum Changelog {
     /// À chaque nouvelle version : ajouter une entrée EN HAUT de cette liste.
     static let entries: [ChangelogEntry] = [
         ChangelogEntry(
+            version: "1.8",
+            date: "20/12/2026",
+            improvements: [
+                "Toucher une notification ouvre directement la fiche du lieu.",
+                "Les fiches ont un code d'accès (16 caractères maximum), une adresse (rue, code postal et ville, enregistrée d'après la position), un téléphone (12 caractères maximum) et des instructions en texte libre.",
+                "La notification affiche toujours LOKA, le nom de la fiche et le code d'accès.",
+                "Les fiches déjà enregistrées sont converties : leur texte devient le code d'accès s'il est court, sinon des instructions."
+            ],
+            fixes: []
+        ),
+        ChangelogEntry(
             version: "1.7",
             date: "20/12/2026",
             improvements: [

@@ -3,12 +3,14 @@ import SwiftUI
 struct PlacesListView: View {
     @EnvironmentObject var store: PlaceStore
     @EnvironmentObject var location: LocationManager
+    @ObservedObject private var router = Router.shared
+    @State private var path: [UUID] = []
     @State private var showingAdd = false
     @State private var addCategory: PlaceCategory = .mine
     @State private var showingSettings = false
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             List {
                 permissionBanner
 
@@ -41,7 +43,19 @@ struct PlacesListView: View {
             }
             .sheet(isPresented: $showingAdd) { AddPlaceView(initialCategory: addCategory) }
             .sheet(isPresented: $showingSettings) { SettingsView() }
+            .onAppear { openPendingPlace() }
+            .onChange(of: router.pendingPlaceID) { _, _ in openPendingPlace() }
         }
+    }
+
+    /// Ouvre la fiche demandée par une notification touchée.
+    private func openPendingPlace() {
+        guard let id = router.pendingPlaceID else { return }
+        router.pendingPlaceID = nil
+        guard store.places.contains(where: { $0.id == id }) else { return }
+        showingAdd = false
+        showingSettings = false
+        path = [id]
     }
 
     @ViewBuilder
@@ -60,7 +74,7 @@ struct PlacesListView: View {
                 NavigationLink(value: place.id) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(place.name).font(.headline)
-                        Text(place.instructions)
+                        Text(place.accessCode.isEmpty ? place.instructions : place.accessCode)
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                             .lineLimit(1)

@@ -9,7 +9,10 @@ enum PlaceCategory: String, Codable {
 struct Place: Identifiable, Codable, Equatable {
     var id: UUID
     var name: String
-    var instructions: String
+    var accessCode: String      // 16 caractères maximum
+    var address: String         // rue, code postal, ville (d'après la position)
+    var phone: String           // 12 caractères maximum
+    var instructions: String    // texte libre
     var latitude: Double
     var longitude: Double
     var createdAt: Date
@@ -17,13 +20,19 @@ struct Place: Identifiable, Codable, Equatable {
 
     init(id: UUID = UUID(),
          name: String,
-         instructions: String,
+         accessCode: String = "",
+         address: String = "",
+         phone: String = "",
+         instructions: String = "",
          latitude: Double,
          longitude: Double,
          createdAt: Date = Date(),
          category: PlaceCategory = .mine) {
         self.id = id
         self.name = name
+        self.accessCode = accessCode
+        self.address = address
+        self.phone = phone
         self.instructions = instructions
         self.latitude = latitude
         self.longitude = longitude
@@ -32,19 +41,32 @@ struct Place: Identifiable, Codable, Equatable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case id, name, instructions, latitude, longitude, createdAt, category
+        case id, name, accessCode, address, phone, instructions
+        case latitude, longitude, createdAt, category
     }
 
-    /// Les fiches enregistrées avant la 1.7 n'ont pas de catégorie : elles vont dans « mes lieux ».
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         id = try c.decode(UUID.self, forKey: .id)
         name = try c.decode(String.self, forKey: .name)
-        instructions = try c.decode(String.self, forKey: .instructions)
         latitude = try c.decode(Double.self, forKey: .latitude)
         longitude = try c.decode(Double.self, forKey: .longitude)
         createdAt = try c.decodeIfPresent(Date.self, forKey: .createdAt) ?? Date()
         category = try c.decodeIfPresent(PlaceCategory.self, forKey: .category) ?? .mine
+        address = try c.decodeIfPresent(String.self, forKey: .address) ?? ""
+        phone = try c.decodeIfPresent(String.self, forKey: .phone) ?? ""
+
+        let text = try c.decodeIfPresent(String.self, forKey: .instructions) ?? ""
+        if c.contains(.accessCode) {
+            accessCode = try c.decode(String.self, forKey: .accessCode)
+            instructions = text
+        } else {
+            // Fiche d'avant la 1.8 : l'ancien texte devient le code d'accès s'il est court
+            // (une ligne, 16 caractères maximum), sinon il devient les instructions.
+            let isShort = !text.contains("\n") && text.count <= FieldLimit.accessCode
+            accessCode = isShort ? text : ""
+            instructions = isShort ? "" : text
+        }
     }
 
     var coordinate: CLLocationCoordinate2D {

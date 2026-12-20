@@ -9,6 +9,8 @@ struct PlaceDetailView: View {
     @Environment(\.dismiss) private var dismiss
 
     @State private var name = ""
+    @State private var accessCode = ""
+    @State private var phone = ""
     @State private var instructions = ""
     @State private var category: PlaceCategory = .mine
     @State private var confirmDelete = false
@@ -38,6 +40,40 @@ struct PlaceDetailView: View {
                 TextField("Nom", text: $name)
             } header: {
                 Text("Nom du lieu").textCase(nil)
+            }
+
+            Section {
+                TextField("Code d'accès", text: $accessCode.limited(to: FieldLimit.accessCode))
+                    .autocorrectionDisabled()
+                    .textInputAutocapitalization(.never)
+            } header: {
+                Text("Code d'accès").textCase(nil)
+            } footer: {
+                Text("\(accessCode.count)/\(FieldLimit.accessCode) caractères. C'est ce que la notification affiche.")
+            }
+
+            Section {
+                if let place, !place.address.isEmpty {
+                    Text(place.address)
+                        .textSelection(.enabled)
+                } else {
+                    Text("Adresse non disponible pour l'instant (connexion Internet nécessaire).")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+            } header: {
+                Text("Adresse").textCase(nil)
+            } footer: {
+                Text("Enregistrée automatiquement d'après la position GPS de la fiche.")
+            }
+
+            Section {
+                TextField("Téléphone", text: $phone.limited(to: FieldLimit.phone))
+                    .keyboardType(.phonePad)
+            } header: {
+                Text("Téléphone").textCase(nil)
+            } footer: {
+                Text("\(phone.count)/\(FieldLimit.phone) caractères.")
             }
 
             Section {
@@ -80,8 +116,11 @@ struct PlaceDetailView: View {
         .onAppear {
             if let place, name.isEmpty {
                 name = place.name
+                accessCode = place.accessCode
+                phone = place.phone
                 instructions = place.instructions
                 category = place.category
+                if place.address.isEmpty { store.refreshAddress(for: placeID) }
             }
             location.startUpdating()
         }
@@ -117,6 +156,8 @@ struct PlaceDetailView: View {
     private func save() {
         guard var p = place else { return }
         p.name = name.trimmingCharacters(in: .whitespaces)
+        p.accessCode = String(accessCode.prefix(FieldLimit.accessCode))
+        p.phone = String(phone.prefix(FieldLimit.phone))
         p.instructions = instructions
         p.category = category
         store.update(p)

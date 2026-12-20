@@ -8,6 +8,8 @@ struct AddPlaceView: View {
 
     @State private var category: PlaceCategory
     @State private var name = ""
+    @State private var accessCode = ""
+    @State private var phone = ""
     @State private var instructions = ""
     @State private var chosenCoordinate: CLLocationCoordinate2D?
     @State private var showingPicker = false
@@ -71,6 +73,33 @@ struct AddPlaceView: View {
                 }
 
                 Section {
+                    TextField("Code d'accès", text: $accessCode.limited(to: FieldLimit.accessCode))
+                        .autocorrectionDisabled()
+                        .textInputAutocapitalization(.never)
+                } header: {
+                    Text("Code d'accès").textCase(nil)
+                } footer: {
+                    Text("\(accessCode.count)/\(FieldLimit.accessCode) caractères. C'est ce que la notification affiche.")
+                }
+
+                Section {
+                    Text("Enregistrée automatiquement d'après la position (rue, code postal, ville).")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                } header: {
+                    Text("Adresse").textCase(nil)
+                }
+
+                Section {
+                    TextField("Téléphone", text: $phone.limited(to: FieldLimit.phone))
+                        .keyboardType(.phonePad)
+                } header: {
+                    Text("Téléphone").textCase(nil)
+                } footer: {
+                    Text("\(phone.count)/\(FieldLimit.phone) caractères.")
+                }
+
+                Section {
                     TextEditor(text: $instructions)
                         .frame(minHeight: 200)
                 } header: {
@@ -87,6 +116,8 @@ struct AddPlaceView: View {
                     Button("Enregistrer") {
                         if let coordinate {
                             store.add(name: name.trimmingCharacters(in: .whitespaces),
+                                      accessCode: accessCode,
+                                      phone: phone,
                                       instructions: instructions,
                                       coordinate: coordinate,
                                       category: category)
