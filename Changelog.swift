@@ -13,6 +13,14 @@ enum Changelog {
     /// À chaque nouvelle version : ajouter une entrée EN HAUT de cette liste.
     static let entries: [ChangelogEntry] = [
         ChangelogEntry(
+            version: "1.6",
+            date: "20/12/2026",
+            improvements: [],
+            fixes: [
+                "Le logo LOKA (repère avec les lettres LK) est de nouveau bien intégré à l'app : il s'affiche sur l'écran d'accueil et à gauche des notifications."
+            ]
+        ),
+        ChangelogEntry(
             version: "1.5",
             date: "19/12/2026",
             improvements: [
