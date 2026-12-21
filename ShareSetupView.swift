@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 struct ShareSetupView: View {
     let place: Place
@@ -10,15 +11,32 @@ struct ShareSetupView: View {
     @State private var expiry = ShareSetupView.defaultExpiry()
     @State private var shareItems: [Any] = []
     @State private var showingActivity = false
+    @State private var messageCopied = false
 
     private var nameIsEmpty: Bool {
         recipientName.trimmingCharacters(in: .whitespaces).isEmpty
+    }
+
+    private var cleanName: String {
+        recipientName.trimmingCharacters(in: .whitespaces)
     }
 
     static func defaultExpiry() -> Date {
         let calendar = Calendar.current
         let tomorrow = calendar.date(byAdding: .day, value: 1, to: Date()) ?? Date()
         return calendar.date(bySettingHour: 12, minute: 0, second: 0, of: tomorrow) ?? tomorrow
+    }
+
+    /// Message d'explication qui accompagne le fichier (Messages, WhatsApp, e-mail…).
+    /// Il ne contient ni code ni adresse : tout est dans le fichier.
+    private var message: String {
+        var text = "Je t'envoie une fiche LOKA : « \(cleanName) ». "
+            + "LOKA est une app iPhone qui affiche automatiquement le code d'accès et les infos d'un lieu quand on arrive sur place. "
+            + "Si tu as LOKA, ouvre le fichier joint avec l'app pour ajouter la fiche à tes lieux."
+        if limitDuration {
+            text += " Cette fiche est valable jusqu'au \(expiry.formatted(date: .long, time: .shortened))."
+        }
+        return text
     }
 
     var body: some View {
@@ -58,10 +76,21 @@ struct ShareSetupView: View {
                         Label("Envoyer en texte (sans LOKA)", systemImage: "text.bubble")
                     }
                     .disabled(nameIsEmpty)
+
+                    Button { copyMessage() } label: {
+                        Label("Copier le message d'explication", systemImage: "doc.on.doc")
+                    }
+                    .disabled(nameIsEmpty)
+
+                    if messageCopied {
+                        Text("Message copié : collez-le dans la conversation.")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
                 } header: {
                     Text("Envoi").textCase(nil)
                 } footer: {
-                    Text("Le fichier s'ajoute dans LOKA chez le destinataire, après sa confirmation. Le texte se lit sur n'importe quel téléphone. Cette fiche contient une adresse et des codes : WhatsApp chiffre les messages, pas un SMS classique.")
+                    Text("Le fichier part avec un court message d'explication. Si WhatsApp ne garde que le fichier, touchez « Copier le message d'explication » puis collez-le dans la conversation. Cette fiche contient une adresse et des codes : WhatsApp chiffre les messages, pas un SMS classique.")
                 }
             }
             .navigationTitle("Envoyer la fiche")
@@ -80,8 +109,9 @@ struct ShareSetupView: View {
         }
     }
 
-    private var cleanName: String {
-        recipientName.trimmingCharacters(in: .whitespaces)
+    private func copyMessage() {
+        UIPasteboard.general.string = message
+        messageCopied = true
     }
 
     private func shareFile() {
@@ -99,15 +129,16 @@ struct ShareSetupView: View {
         encoder.dateEncodingStrategy = .iso8601
         guard let data = try? encoder.encode(payload) else { return }
 
-        let safeName = String(cleanName.map { $0.isLetter || $0.isNumber ? $0 : "-" })
+        // Le nom du fichier explique déjà de quoi il s'agit, même si le message n'arrive pas.
+        let safeName = String(cleanName.map { $0.isLetter || $0.isNumber || $0 == " " ? $0 : "-" })
         let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("\(safeName.isEmpty ? "fiche" : safeName).loka")
+            .appendingPathComponent("Fiche LOKA \(safeName).loka")
         do {
             try data.write(to: url, options: .atomic)
         } catch {
             return
         }
-        shareItems = [url]
+        shareItems = [message, url]
         showingActivity = true
     }
 

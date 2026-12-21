@@ -13,6 +13,16 @@ enum Changelog {
     /// À chaque nouvelle version : ajouter une entrée EN HAUT de cette liste.
     static let entries: [ChangelogEntry] = [
         ChangelogEntry(
+            version: "2.1",
+            date: "21/12/2026",
+            improvements: [
+                "L'envoi d'une fiche s'accompagne d'un court message qui explique de quoi il s'agit et comment l'ouvrir avec LOKA.",
+                "Le fichier envoyé s'appelle « Fiche LOKA » suivi du nom choisi pour le destinataire.",
+                "Nouveau bouton « Copier le message d'explication », pour le coller dans WhatsApp si l'app ne garde que le fichier."
+            ],
+            fixes: []
+        ),
+        ChangelogEntry(
             version: "2.0",
             date: "21/12/2026",
             improvements: [
