@@ -17,6 +17,9 @@ struct Place: Identifiable, Codable, Equatable {
     var longitude: Double
     var createdAt: Date
     var category: PlaceCategory
+    var sharedID: UUID?         // fiche reçue : identifiant de la fiche d'origine
+    var sharedSentAt: Date?     // fiche reçue : date d'envoi de la dernière version
+    var expiresAt: Date?        // fiche reçue : fin de validité (facultative)
 
     init(id: UUID = UUID(),
          name: String,
@@ -27,7 +30,10 @@ struct Place: Identifiable, Codable, Equatable {
          latitude: Double,
          longitude: Double,
          createdAt: Date = Date(),
-         category: PlaceCategory = .mine) {
+         category: PlaceCategory = .mine,
+         sharedID: UUID? = nil,
+         sharedSentAt: Date? = nil,
+         expiresAt: Date? = nil) {
         self.id = id
         self.name = name
         self.accessCode = accessCode
@@ -38,11 +44,15 @@ struct Place: Identifiable, Codable, Equatable {
         self.longitude = longitude
         self.createdAt = createdAt
         self.category = category
+        self.sharedID = sharedID
+        self.sharedSentAt = sharedSentAt
+        self.expiresAt = expiresAt
     }
 
     enum CodingKeys: String, CodingKey {
         case id, name, accessCode, address, phone, instructions
         case latitude, longitude, createdAt, category
+        case sharedID, sharedSentAt, expiresAt
     }
 
     init(from decoder: Decoder) throws {
@@ -55,6 +65,9 @@ struct Place: Identifiable, Codable, Equatable {
         category = try c.decodeIfPresent(PlaceCategory.self, forKey: .category) ?? .mine
         address = try c.decodeIfPresent(String.self, forKey: .address) ?? ""
         phone = try c.decodeIfPresent(String.self, forKey: .phone) ?? ""
+        sharedID = try c.decodeIfPresent(UUID.self, forKey: .sharedID)
+        sharedSentAt = try c.decodeIfPresent(Date.self, forKey: .sharedSentAt)
+        expiresAt = try c.decodeIfPresent(Date.self, forKey: .expiresAt)
 
         let text = try c.decodeIfPresent(String.self, forKey: .instructions) ?? ""
         if c.contains(.accessCode) {
@@ -67,6 +80,11 @@ struct Place: Identifiable, Codable, Equatable {
             accessCode = isShort ? text : ""
             instructions = isShort ? "" : text
         }
+    }
+
+    var isExpired: Bool {
+        if let end = expiresAt { return end <= Date() }
+        return false
     }
 
     var coordinate: CLLocationCoordinate2D {

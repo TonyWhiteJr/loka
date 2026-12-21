@@ -31,3 +31,19 @@ targets:
           - UIInterfaceOrientationPortrait
         NSLocationWhenInUseUsageDescription: "LOKA enregistre la position des lieux où vous vous trouvez."
         NSLocationAlwaysAndWhenInUseUsageDescription: "LOKA vous affiche vos instructions automatiquement quand vous arrivez près d'un lieu enregistré."
+        UTExportedTypeDeclarations:
+          - UTTypeIdentifier: fr.loka.place
+            UTTypeDescription: Fiche LOKA
+            UTTypeConformsTo:
+              - public.data
+            UTTypeTagSpecification:
+              public.filename-extension:
+                - loka
+              public.mime-type:
+                - application/x-loka
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: Fiche LOKA
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Owner
+            LSItemContentTypes:
+              - fr.loka.place

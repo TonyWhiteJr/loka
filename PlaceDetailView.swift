@@ -16,8 +16,19 @@ struct PlaceDetailView: View {
     @State private var confirmDelete = false
     @State private var confirmMove = false
     @State private var showingPicker = false
+    @State private var showingShare = false
 
     private var place: Place? { store.places.first { $0.id == placeID } }
+
+    /// La fiche telle qu'elle apparaît dans le formulaire (modifications non enregistrées comprises).
+    private var draft: Place? {
+        guard var p = place else { return nil }
+        p.name = name.trimmingCharacters(in: .whitespaces)
+        p.accessCode = String(accessCode.prefix(FieldLimit.accessCode))
+        p.phone = String(phone.prefix(FieldLimit.phone))
+        p.instructions = instructions
+        return p
+    }
 
     var body: some View {
         Form {
@@ -67,6 +78,17 @@ struct PlaceDetailView: View {
                 Text("Enregistrée automatiquement d'après la position GPS de la fiche.")
             }
 
+            if let end = place?.expiresAt {
+                Section {
+                    Label("Valable jusqu'au \(end.formatted(date: .long, time: .shortened))",
+                          systemImage: "clock")
+                } header: {
+                    Text("Validité").textCase(nil)
+                } footer: {
+                    Text("Cette fiche a été reçue avec une date de fin : elle disparaîtra ensuite de l'app.")
+                }
+            }
+
             Section {
                 TextField("Téléphone", text: $phone.limited(to: FieldLimit.phone))
                     .keyboardType(.phonePad)
@@ -102,7 +124,22 @@ struct PlaceDetailView: View {
             }
 
             Section {
+                Button { showingShare = true } label: {
+                    Label("Envoyer cette fiche…", systemImage: "square.and.arrow.up")
+                }
+                .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
+            } header: {
+                Text("Partage").textCase(nil)
+            } footer: {
+                Text("Par WhatsApp, Messages ou une autre app. Vous choisirez le nom que la fiche portera chez le destinataire.")
+            }
+
+            Section {
                 Button("Supprimer ce lieu", role: .destructive) { confirmDelete = true }
+            }
+
+            if let draft {
+                DeveloperSection(place: draft)      // option développeur temporaire
             }
         }
         .navigationTitle(name.isEmpty ? "Lieu" : name)
@@ -132,6 +169,11 @@ struct PlaceDetailView: View {
                     p.longitude = picked.longitude
                     store.update(p)
                 }
+            }
+        }
+        .sheet(isPresented: $showingShare) {
+            if let draft {
+                ShareSetupView(place: draft)
             }
         }
         .confirmationDialog("Supprimer définitivement ce lieu ?",

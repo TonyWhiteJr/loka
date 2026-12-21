@@ -4,6 +4,7 @@ struct PlacesListView: View {
     @EnvironmentObject var store: PlaceStore
     @EnvironmentObject var location: LocationManager
     @ObservedObject private var router = Router.shared
+    @ObservedObject private var importCenter = ImportCenter.shared
     @State private var path: [UUID] = []
     @State private var showingAdd = false
     @State private var addCategory: PlaceCategory = .mine
@@ -43,6 +44,16 @@ struct PlacesListView: View {
             }
             .sheet(isPresented: $showingAdd) { AddPlaceView(initialCategory: addCategory) }
             .sheet(isPresented: $showingSettings) { SettingsView() }
+            .sheet(item: $importCenter.incoming) { payload in
+                ImportConfirmView(payload: payload)
+            }
+            .alert("Fiche non utilisable",
+                   isPresented: Binding(get: { importCenter.errorMessage != nil },
+                                        set: { if !$0 { importCenter.errorMessage = nil } })) {
+                Button("OK", role: .cancel) { }
+            } message: {
+                Text(importCenter.errorMessage ?? "")
+            }
             .onAppear { openPendingPlace() }
             .onChange(of: router.pendingPlaceID) { _, _ in openPendingPlace() }
         }

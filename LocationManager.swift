@@ -56,7 +56,7 @@ final class LocationManager: NSObject, ObservableObject, CLLocationManagerDelega
     /// Synchronise les zones surveillées avec les lieux enregistrés.
     /// Si plus de 20 lieux, on surveille les 20 plus proches de la dernière position connue.
     func sync(with places: [Place]) {
-        let places = places.filter { $0.category == .mine }   // « chez moi » : aucune alerte
+        let places = places.filter { $0.category == .mine && !$0.isExpired }   // « chez moi » : aucune alerte
         knownPlaces = places
         guard CLLocationManager.isMonitoringAvailable(for: CLCircularRegion.self) else { return }
 
@@ -116,7 +116,7 @@ final class LocationManager: NSObject, ObservableObject, CLLocationManagerDelega
 
     /// Appelé par iOS à l'entrée dans une zone, même si l'app est fermée.
     func locationManager(_ manager: CLLocationManager, didEnterRegion region: CLRegion) {
-        guard let place = PlaceStore.loadFromDisk().first(where: { $0.id.uuidString == region.identifier && $0.category == .mine })
+        guard let place = PlaceStore.loadFromDisk().first(where: { $0.id.uuidString == region.identifier && $0.category == .mine && !$0.isExpired })
         else { return }
         notify(place)
     }
@@ -139,17 +139,33 @@ final class LocationManager: NSObject, ObservableObject, CLLocationManagerDelega
         last[place.id.uuidString] = now
         UserDefaults.standard.set(last, forKey: Self.lastNotifiedKey)
 
+        let request = UNNotificationRequest(
+            identifier: "loka-\(place.id.uuidString)-\(Date().timeIntervalSince1970)",
+            content: makeContent(for: place),
+            trigger: nil)                       // immédiate
+        UNUserNotificationCenter.current().add(request)
+    }
+
+    /// Contenu de la notification : LOKA, le nom de la fiche, puis le code d'accès.
+    /// Touchée, elle ouvre la fiche.
+    private func makeContent(for place: Place) -> UNMutableNotificationContent {
         let content = UNMutableNotificationContent()
         content.title = "LOKA"
         content.subtitle = place.name
-        // Le code d'accès (ou, s'il est vide, les instructions) ; touché, ouvre la fiche.
+        // Le code d'accès (ou, s'il est vide, les instructions).
         content.body = place.accessCode.isEmpty ? place.instructions : place.accessCode
         content.userInfo = ["placeID": place.id.uuidString]
         content.sound = .default
+        return content
+    }
+
+    /// OPTION DÉVELOPPEUR (temporaire) : envoie la même notification après quelques secondes,
+    /// sans tenir compte de la zone ni du délai de 5 minutes.
+    func simulateNotification(for place: Place, after delay: TimeInterval) {
         let request = UNNotificationRequest(
-            identifier: "loka-\(place.id.uuidString)-\(Date().timeIntervalSince1970)",
-            content: content,
-            trigger: nil)                       // immédiate
+            identifier: "loka-test-\(UUID().uuidString)",
+            content: makeContent(for: place),
+            trigger: UNTimeIntervalNotificationTrigger(timeInterval: delay, repeats: false))
         UNUserNotificationCenter.current().add(request)
     }
 

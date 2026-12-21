@@ -12,8 +12,15 @@ final class PlaceStore: ObservableObject {
     }
 
     init() {
-        places = Self.loadFromDisk()
-        LocationManager.shared.sync(with: places)
+        var loaded = Self.loadFromDisk()
+        let before = loaded.count
+        loaded.removeAll { $0.isExpired }          // fiches reçues dont la validité est dépassée
+        places = loaded
+        if loaded.count != before {
+            save()
+        } else {
+            LocationManager.shared.sync(with: places)
+        }
     }
 
     /// Lecture directe du disque : utilisée aussi quand iOS réveille l'app en arrière-plan.
@@ -61,6 +68,51 @@ final class PlaceStore: ObservableObject {
         places.removeAll { ids.contains($0.id) }
         save()
     }
+
+    // MARK: Fiches reçues
+
+    /// Ajoute une fiche reçue dans « mes lieux », ou met à jour celle qui existe déjà.
+    /// À la mise à jour, le nom choisi par le destinataire est conservé.
+    func importShared(_ p: SharedPayload) {
+        if let i = places.firstIndex(where: { $0.sharedID == p.sharedID }) {
+            var updated = places[i]
+            updated.accessCode = p.accessCode
+            updated.address = p.address
+            updated.phone = p.phone
+            updated.instructions = p.instructions
+            updated.latitude = p.latitude
+            updated.longitude = p.longitude
+            updated.expiresAt = p.expiresAt
+            updated.sharedSentAt = p.sentAt
+            places[i] = updated
+            save()
+            if p.address.isEmpty { refreshAddress(for: updated.id) }
+        } else {
+            let place = Place(name: p.name,
+                              accessCode: p.accessCode,
+                              address: p.address,
+                              phone: p.phone,
+                              instructions: p.instructions,
+                              latitude: p.latitude,
+                              longitude: p.longitude,
+                              category: .mine,
+                              sharedID: p.sharedID,
+                              sharedSentAt: p.sentAt,
+                              expiresAt: p.expiresAt)
+            places.append(place)
+            save()
+            if p.address.isEmpty { refreshAddress(for: place.id) }
+        }
+    }
+
+    /// Supprime les fiches reçues dont la date de fin est dépassée.
+    func purgeExpired() {
+        let before = places.count
+        places.removeAll { $0.isExpired }
+        if places.count != before { save() }
+    }
+
+    // MARK: Adresse
 
     /// Cherche l'adresse de la fiche d'après sa position (nécessite une connexion Internet).
     func refreshAddress(for id: UUID) {

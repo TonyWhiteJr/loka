@@ -3,6 +3,7 @@ import SwiftUI
 struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage("radius") private var radius: Double = LocationManager.defaultRadius
+    @AppStorage("myName") private var myName = ""
 
     var body: some View {
         NavigationStack {
@@ -14,6 +15,14 @@ struct SettingsView: View {
                         Text(Changelog.currentVersion)
                             .foregroundStyle(.secondary)
                     }
+                }
+
+                Section {
+                    TextField("Mon prénom", text: $myName)
+                } header: {
+                    Text("Partage").textCase(nil)
+                } footer: {
+                    Text("Proposé comme nom de fiche quand vous envoyez une fiche à quelqu'un.")
                 }
 
                 Section {
